@@ -1,10 +1,13 @@
-// Community-kept lists of student perks on GitHub. Each is a Markdown file that the
-// parser below reads: list items, "### [Name](link)" headings, or table rows.
+// Community-kept lists of student perks on GitHub. Most are Markdown files that parseList
+// reads (list items, "### [Name](link)" headings, or table rows); two India lists have their own readers.
+// region 'us' marks a list that says it covers the US only.
 export const LISTS = [
   { name: 'Student Developer Resources', repo: 'serithemage/awesome-student-developer-resources' },
-  { name: 'Edu Perks', repo: 'sdhutchins/awesome-edu-perks' },
+  { name: 'Edu Perks', repo: 'sdhutchins/awesome-edu-perks', region: 'us' },
   { name: 'Student Software Deals', repo: 'couponswift/awesome-student-software-deals' },
   { name: 'Student Perks', repo: 'jhaxce/student-perks' },
+  { name: 'India Student Benefits', repo: 'nx9161/india-student-benefits-catalogue', file: 'index.html', read: readIndiaCatalogue },
+  { name: 'AI Offers Monitor (India)', repo: 'DhruvPatel011/AI-Offers-Monitoring', file: 'offers.json', read: readIndiaAiOffers },
 ];
 
 // Sections that hold links about the list itself rather than offers.
@@ -65,7 +68,8 @@ export function parseList(md, source) {
       const link = line.match(LINK);
       if (!link || !col('name')) continue;
       const type = plain(col('type')).toLowerCase(), who = plain(col('role')).toLowerCase();
-      add(col('name'), link[2], [col('benefit'), col('description')].map(plain).filter(Boolean).join(' · '), {
+      const where = who.match(/\b(us|ca|uk|eu)(\/(us|ca|uk|eu))*\b/i);
+      add(col('name'), link[2], [col('benefit'), col('description')].map(plain).filter(Boolean).join(' · ') + (where ? ` (${where[0].toUpperCase()} only)` : ''), {
         ...(type === 'free' || type === 'credit' ? { kind: 'free' } : type === 'discount' ? { kind: 'discount' } : {}),
         ...(who.includes('open to all') ? { student: false } : who.includes('student') ? { student: true } : {}),
       });
@@ -74,10 +78,62 @@ export function parseList(md, source) {
   return out;
 }
 
+// India Student Benefits keeps its offers as JavaScript arrays inside its page.
+function jsArray(text, name) {
+  const start = text.search(new RegExp(`var\\s+${name}\\s*=\\s*\\[`));
+  if (start < 0) return [];
+  const open = text.indexOf('[', start);
+  let depth = 0, quote = null;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = null; continue; }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === '[') depth++;
+    else if (c === ']' && --depth === 0) return JSON.parse(text.slice(open, i + 1));
+  }
+  return [];
+}
+
+export function readIndiaCatalogue(html, source) {
+  const out = [];
+  for (const group of ['DIRECT', 'UNIDAYS', 'BEANS', 'ISIC']) {
+    for (const o of jsArray(html, group)) {
+      const [brand, title] = o.brand ? [o.brand, o.offer] : String(o.name).split(/\s+—\s+/);
+      const url = o.url ?? (group === 'ISIC' ? 'https://www.isic.co.in/' : null);
+      if (!brand || !url) continue;
+      out.push({
+        name: plain(brand), url, source, section: o.ourCat ?? '', region: 'india', student: true,
+        description: plain([title && title !== o.offer ? title : '', o.offer].filter(Boolean).join(': ')),
+        steps: (o.steps ?? []).map(plain).slice(0, 4),
+        // UNiDAYS and Student Beans list several offers per brand, so the offer text is part of its identity.
+        keyName: o.brand ? `${o.brand} ${o.offer}` : brand,
+      });
+    }
+  }
+  return out;
+}
+
+const INDIA = { 'Confirmed India': 'india', 'Global (supported markets)': 'worldwide', 'Outside India': 'elsewhere' };
+export function readIndiaAiOffers(json, source, now = Date.now()) {
+  return JSON.parse(json)
+    .filter(o => o.availability !== 'closed')
+    .map(o => {
+      const deadline = /^\d{4}-\d\d-\d\d$/.test(o.claimDeadline ?? '') ? o.claimDeadline : null;
+      return {
+        name: plain(o.title), url: o.claim || o.source, source, section: /canva|adobe/i.test(o.provider) ? 'Design' : 'AI',
+        description: plain([o.benefit, o.price && `(${o.price})`, o.eligibility].filter(Boolean).join(' ')),
+        region: INDIA[o.india] ?? 'unknown', student: /student/i.test(`${o.title} ${o.eligibility}`), deadline,
+        kind: /free/i.test(o.price ?? '') ? 'free' : undefined,
+      };
+    })
+    .filter(o => o.url && !(o.deadline && Date.parse(`${o.deadline}T23:59:59+05:30`) < now));
+}
+
 export async function fetchList(list) {
-  const res = await fetch(`https://raw.githubusercontent.com/${list.repo}/HEAD/README.md`, { signal: AbortSignal.timeout(30_000) });
+  const res = await fetch(`https://raw.githubusercontent.com/${list.repo}/HEAD/${list.file ?? 'README.md'}`, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const items = parseList(await res.text(), list.name);
+  const items = (list.read ?? parseList)(await res.text(), list.name)
+    .map(e => (list.region && !e.region ? { ...e, listRegion: list.region } : e));
   if (items.length < 5) throw new Error('list layout changed');
   return items;
 }

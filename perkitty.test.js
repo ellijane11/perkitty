@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseList } from './sources.js';
-import { mergeOffers, kindOf, urlKey, category } from './logic.js';
+import { parseList, readIndiaCatalogue, readIndiaAiOffers } from './sources.js';
+import { mergeOffers, kindOf, urlKey, category, regionOf } from './logic.js';
 
 const md = `## Contents
 - [Cloud](#cloud)
@@ -69,5 +69,35 @@ test('free or discount, link keys and categories', () => {
   assert.equal(kindOf('Free access to AutoCAD'), 'free');
   assert.equal(kindOf('Learning content'), null);
   assert.equal(urlKey('https://www.adobe.com/en-gb/education/'), urlKey('https://adobe.com/education'));
-  assert.equal(category('Entertainment (Music, Video & Streaming)'), 'Music & streaming');
+  assert.equal(category('Entertainment (Music, Video & Streaming)'), 'Entertainment');
+});
+
+test('India sources are read and India wins when lists disagree on region', () => {
+  const html = `<script>var DIRECT=[{"fid":"F1","name":"Swiggy — Students Rewards Program","offer":"Swiggy One Lite at ₹1 for 3 months","url":"https://www.swiggy.com/students","ourCat":"Food & Drink","steps":["Open the app","Verify your college ID"]}];
+var UNIDAYS=[{"brand":"boAt","offer":"INR 500 Off on smartwatches","url":"https://www.myunidays.com/IN/en-US/partners/boat-lifestyle/view","ourCat":"Devices"},{"brand":"boAt","offer":"10% off headphones","url":"https://www.myunidays.com/IN/en-US/partners/boat-lifestyle/view","ourCat":"Audio"}];</script>`;
+  const india = readIndiaCatalogue(html, 'IN');
+  assert.deepEqual(india.map(e => e.name), ['Swiggy', 'boAt', 'boAt']);
+  assert.deepEqual(india[0].steps, ['Open the app', 'Verify your college ID']);
+  const ai = readIndiaAiOffers(JSON.stringify([
+    { title: 'Old promo', claim: 'https://a.example', india: 'Confirmed India', claimDeadline: '2020-01-01' },
+    { title: 'Student trial', claim: 'https://b.example', india: 'Confirmed India', claimDeadline: '2099-01-01', price: 'Free for 12 months', eligibility: 'Eligible college students' },
+    { title: 'Closed', claim: 'https://c.example', availability: 'closed' },
+  ]), 'AI');
+  assert.deepEqual(ai.map(e => [e.name, e.region, e.kind, e.student]), [['Student trial', 'india', 'free', true]]);
+
+  const us = { name: 'Swiggy', url: 'https://www.swiggy.com/students/', description: 'US only', section: 'Food', source: 'US list' };
+  const { offers } = mergeOffers({ offers: {} }, [...india, us], 1);
+  const list = Object.values(offers);
+  assert.equal(list.length, 3);
+  assert.equal(list.find(o => o.name === 'Swiggy').region, 'india');
+  assert.equal(regionOf([{ name: 'Hulu', url: 'https://hulu.com/student', description: 'Students' }], 'Entertainment'), 'elsewhere');
+  assert.equal(regionOf([{ name: 'Tool', url: 'https://x.dev', description: 'Free Pro' }], 'Developer tools'), 'worldwide');
+  assert.equal(regionOf([{ name: 'Cafe', url: 'https://x.com', description: 'Free drink', listRegion: 'us' }], 'Food'), 'unknown');
+});
+
+test('a list checked for the first time adds no "new" offers', () => {
+  const db = { offers: mergeOffers({ offers: {} }, parseList(md, 'A'), 1).offers };
+  const extra = { name: 'Brand new', url: 'https://new.example', description: '', section: 'Cloud', source: 'B' };
+  assert.equal(mergeOffers(db, [...parseList(md, 'A'), extra], 2, new Set(['B'])).added.length, 0);
+  assert.equal(mergeOffers(db, [...parseList(md, 'A'), extra], 2).added.length, 1);
 });

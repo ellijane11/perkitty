@@ -20,6 +20,7 @@ if (process.env.SITE_URL) {
 
 const now = Date.now();
 const entries = [];
+const freshLists = new Set(LISTS.filter(l => !db.lists[l.name]).map(l => l.name));
 for (const list of LISTS) {
   const previous = db.lists[list.name];
   try {
@@ -37,7 +38,7 @@ if (!Object.values(db.lists).some(l => l.ok)) throw new Error('Every list failed
 // Keep offers from a list that failed this time, rather than treating them as removed.
 const failed = new Set(LISTS.filter(l => !db.lists[l.name].ok).map(l => l.name));
 const kept = Object.values(db.offers).filter(o => o.lists.some(l => failed.has(l)));
-const { offers, added } = mergeOffers(db, entries, now);
+const { offers, added } = mergeOffers(db, entries, now, freshLists);
 for (const o of kept) if (!offers[o.id]) offers[o.id] = o;
 db = { updated: now, lists: db.lists, offers };
 

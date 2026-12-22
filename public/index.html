@@ -12,6 +12,7 @@
   --page: #f5f3fb; --card: #ffffff; --ink: #1c1730; --soft: #5f5a75; --line: #dfdaee;
   --brand: #5a3fd0; --on-brand: #ffffff; --tint: #ebe6fb;
   --free: #0d6b4c; --free-bg: #d9f2e7; --off: #8a4b00; --off-bg: #fbe8cc;
+  --in: #0b5394; --in-bg: #dde9f8; --no: #9a1c1c; --no-bg: #f8e1e1;
   --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -19,6 +20,7 @@
     --page: #121019; --card: #1b1826; --ink: #ece9f6; --soft: #a49fba; --line: #2f2a40;
     --brand: #a996ff; --on-brand: #150f2e; --tint: #2a2440;
     --free: #7fdcb4; --free-bg: #173a2d; --off: #f2c27a; --off-bg: #3d2c12;
+    --in: #9cc6f5; --in-bg: #16304d; --no: #f3a3a3; --no-bg: #451c1c;
   }
 }
 * { box-sizing: border-box; }
@@ -55,6 +57,12 @@ h2 small { color: var(--soft); font-weight: 400; font-size: 15px; margin-left: 6
 .chip.free { background: var(--free-bg); color: var(--free); }
 .chip.off { background: var(--off-bg); color: var(--off); }
 .chip.new { background: var(--brand); color: var(--on-brand); }
+.chip.in { background: var(--in-bg); color: var(--in); }
+.chip.no { background: var(--no-bg); color: var(--no); }
+.chip.due { background: none; border: 1px solid currentColor; color: var(--off); }
+details { font-size: 13.5px; color: var(--soft); }
+details summary { cursor: pointer; color: var(--ink); font-weight: 600; width: fit-content; }
+details ol { margin: 6px 0 0; padding-left: 20px; }
 .card h3 { font: 650 17px/1.25 var(--head); margin: 0; }
 .card h3 a { text-decoration: none; }
 .card h3 a:hover { text-decoration: underline; }
@@ -69,7 +77,7 @@ h2 small { color: var(--soft); font-weight: 400; font-size: 15px; margin-left: 6
 .empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
 .empty .btn { margin-top: 14px; }
 
-footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--soft); font-size: 13.5px; }
+footer { border-top: 1px solid var(--line); margin-top: 24px; padding: 20px 0 40px; color: var(--soft); font-size: 13.5px; }
 footer p { margin: 0 0 6px; max-width: 75ch; }
 
 @media (max-width: 640px) {
@@ -92,6 +100,7 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
   <div class="tabs" id="tabs"></div>
   <div class="filters">
     <input id="q" type="search" placeholder="Search: Spotify, cloud, Figma, travel…" aria-label="Search">
+    <select id="where" aria-label="Where it works"><option value="">Any country</option><option value="india">Available in India</option><option value="india-confirmed">Confirmed for India</option></select>
     <select id="cat" aria-label="Category"><option value="">All categories</option></select>
     <select id="kind" aria-label="Free or discount"><option value="">Free and discounts</option><option value="free">Free only</option><option value="discount">Discounts only</option></select>
     <select id="who" aria-label="Who can get it"><option value="">Students and everyone</option><option value="student">Students only</option><option value="anyone">Free for everyone</option></select>
@@ -101,7 +110,8 @@ footer p { margin: 0 0 6px; max-width: 75ch; }
 <main class="wrap" id="main"></main>
 
 <footer class="wrap">
-  <p>Offers come from these lists, which their communities keep up to date: <span id="sources"></span>. Terms change, so check the offer's own page before you sign up. Many offers need a student email, your student ID, or a check through UNiDAYS, Student Beans or SheerID, and some are only in certain countries.</p>
+  <p>Offers come from these lists, which their communities keep up to date: <span id="sources"></span>. Terms change, so check the offer's own page before you sign up. Many offers need a student email, your student ID, or a check through UNiDAYS, Student Beans or SheerID.</p>
+  <p><b>Available in India</b> means an India list includes the offer or the offer says it works in India (marked India), or it's an online service that works worldwide and nothing says otherwise. <b>Confirmed for India</b> shows only the first kind. The India Student Benefits list was last checked by its author on 15 October 2026.</p>
 </footer>
 
 <script id="data" type="application/json">"__DATA__"</script>
@@ -121,6 +131,10 @@ for (const o of offers) o.mark = marks[o.id]?.mark ?? null;
 for (const [id, m] of Object.entries(marks)) if (!db.offers[id]) offers.push({ ...m, gone: m.gone ?? Date.now() });
 
 let tab = 'all';
+const FILTERS = ['q', 'where', 'cat', 'kind', 'who'];
+// Claim deadlines are dates in India time.
+const deadlineAt = o => new Date(`${o.deadline}T23:59:59+05:30`);
+const expired = o => deadlineAt(o) < Date.now();
 const isNew = o => !o.baseline && !o.gone && Date.now() - o.firstSeen < 7 * DAY;
 const TABS = {
   all: ['All', o => o.mark !== 'hidden' && !o.gone],
@@ -132,13 +146,16 @@ const TABS = {
 
 function filtered() {
   const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const cat = $('cat').value, kind = $('kind').value, who = $('who').value;
+  const cat = $('cat').value, kind = $('kind').value, who = $('who').value, where = $('where').value;
   return offers.filter(o => {
     if (!TABS[tab][1](o)) return false;
     if (cat && o.category !== cat) return false;
     if (kind && o.kind !== kind) return false;
     if (who === 'student' && !o.student) return false;
     if (who === 'anyone' && o.student) return false;
+    if (where === 'india' && o.region !== 'india' && o.region !== 'worldwide') return false;
+    if (where === 'india-confirmed' && o.region !== 'india') return false;
+    if (o.deadline && expired(o)) return false;
     const text = [o.name, o.description, o.category].join(' ').toLowerCase();
     return words.every(w => text.includes(w));
   }).sort(tab === 'new'
@@ -152,7 +169,11 @@ function card(o) {
     o.kind === 'free' && '<span class="chip free">Free</span>',
     o.kind === 'discount' && '<span class="chip off">Discount</span>',
     `<span class="chip">${o.student ? 'Students' : 'Everyone'}</span>`,
+    o.region === 'india' && '<span class="chip in" title="On an India list, or the offer says it works in India">India</span>',
+    o.region === 'elsewhere' && '<span class="chip no" title="The offer or its link is for another country">Not in India</span>',
+    o.deadline && `<span class="chip due">Claim by ${deadlineAt(o).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>`,
   ].filter(Boolean).join('');
+  const steps = o.steps?.length ? `<details><summary>How to claim</summary><ol>${o.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>` : '';
   const lists = o.gone ? 'No longer on any list' : o.lists.length > 1 ? `On ${o.lists.length} lists` : `From ${esc(o.lists[0])}`;
   const mark = (m, on, off) => `<button class="btn" data-mark="${m}" aria-pressed="${o.mark === m}">${o.mark === m ? on : off}</button>`;
   const buttons = o.mark === 'hidden' ? mark('hidden', 'Unhide', '')
@@ -162,6 +183,7 @@ function card(o) {
     <div class="chips">${chips}</div>
     <h3><a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a></h3>
     <p class="desc">${esc(o.description)}</p>
+    ${steps}
     <div class="lists" title="${esc(o.lists.join(', '))}">${lists}</div>
     <div class="do"><a class="btn main" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">Get it</a>${buttons}</div>
   </article>`;
@@ -169,7 +191,7 @@ function card(o) {
 
 function emptyState() {
   if (!offers.length) return '<b>No offers yet</b>The lists haven\'t been checked. Run start.bat, or wait for the next update.';
-  if ($('q').value || $('cat').value || $('kind').value || $('who').value) return '<b>Nothing matches these filters</b>Try fewer words or another category.<br><button class="btn" id="clear">Clear filters</button>';
+  if (FILTERS.some(id => $(id).value)) return '<b>Nothing matches these filters</b>Try fewer words or another category.<br><button class="btn" id="clear">Clear filters</button>';
   return {
     all: '<b>No offers to show</b>',
     new: '<b>Nothing new this week</b>Offers that turn up on the lists after the first check appear here for 7 days.',
@@ -206,9 +228,10 @@ function render() {
 })();
 
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } };
-for (const id of ['q', 'cat', 'kind', 'who']) $(id).oninput = render;
+for (const id of FILTERS) $(id).oninput = () => { localStorage.setItem('perkitty-where', $('where').value); render(); };
+$('where').value = localStorage.getItem('perkitty-where') ?? '';
 $('main').onclick = e => {
-  if (e.target.id === 'clear') { for (const id of ['q', 'cat', 'kind', 'who']) $(id).value = ''; return render(); }
+  if (e.target.id === 'clear') { for (const id of FILTERS) $(id).value = ''; localStorage.setItem('perkitty-where', ''); return render(); }
   const b = e.target.closest('[data-mark]');
   if (!b) return;
   const o = offers.find(x => x.id === b.closest('.card').dataset.id);
