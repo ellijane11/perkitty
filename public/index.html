@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perkitty: student discounts and free subscriptions</title>
+<meta name="description" content="Student discounts, free software and free subscriptions, gathered from community-kept lists and checked every few hours.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%235a3fd0'/><path d='M7 8l5 3.5h8L25 8v10a9 8 0 0 1-18 0z' fill='%23fff'/><circle cx='12.5' cy='17' r='1.6' fill='%235a3fd0'/><circle cx='19.5' cy='17' r='1.6' fill='%235a3fd0'/></svg>">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f5f3fb; --card: #ffffff; --ink: #1c1730; --soft: #5f5a75; --line: #dfdaee;
+  --brand: #5a3fd0; --on-brand: #ffffff; --tint: #ebe6fb;
+  --free: #0d6b4c; --free-bg: #d9f2e7; --off: #8a4b00; --off-bg: #fbe8cc;
+  --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121019; --card: #1b1826; --ink: #ece9f6; --soft: #a49fba; --line: #2f2a40;
+    --brand: #a996ff; --on-brand: #150f2e; --tint: #2a2440;
+    --free: #7fdcb4; --free-bg: #173a2d; --off: #f2c27a; --off-bg: #3d2c12;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+header { padding: 30px 0 16px; }
+h1 { font: 700 32px/1.1 var(--head); margin: 0 0 6px; letter-spacing: -.01em; }
+.lede { margin: 0; color: var(--soft); max-width: 60ch; }
+.status { margin: 6px 0 0; color: var(--soft); font-size: 13.5px; }
+.status .bad { color: #c2410c; }
+
+.bar { position: sticky; top: 0; z-index: 2; background: var(--page); border-bottom: 1px solid var(--line); }
+.tabs { display: flex; gap: 22px; overflow-x: auto; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 0; color: var(--soft); white-space: nowrap; }
+.tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--brand); font-weight: 600; }
+.tabs span { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.filters input { flex: 1 1 260px; min-width: 0; }
+.filters input, .filters select { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 38px; }
+
+main { padding-bottom: 40px; }
+h2 { font: 650 18px/1.2 var(--head); margin: 30px 0 12px; }
+h2 small { color: var(--soft); font-weight: 400; font-size: 15px; margin-left: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
+.chip { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: var(--tint); color: var(--soft); }
+.chip.free { background: var(--free-bg); color: var(--free); }
+.chip.off { background: var(--off-bg); color: var(--off); }
+.chip.new { background: var(--brand); color: var(--on-brand); }
+.card h3 { font: 650 17px/1.25 var(--head); margin: 0; }
+.card h3 a { text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; }
+.desc { margin: 0; color: var(--soft); font-size: 14px; flex: 1; }
+.lists { font-size: 12.5px; color: var(--soft); }
+.do { display: flex; gap: 6px; margin-top: 4px; }
+.btn { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; min-height: 36px; font-size: 14px; text-decoration: none; display: inline-grid; place-items: center; }
+.btn:hover { border-color: var(--brand); }
+.btn.main { background: var(--brand); border-color: var(--brand); color: var(--on-brand); font-weight: 600; flex: 1; }
+.btn[aria-pressed=true] { background: var(--tint); border-color: var(--brand); font-weight: 600; }
+.empty { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 36px 24px; text-align: center; color: var(--soft); margin-top: 28px; }
+.empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
+.empty .btn { margin-top: 14px; }
+
+footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--soft); font-size: 13.5px; }
+footer p { margin: 0 0 6px; max-width: 75ch; }
+
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px; }
+  h1 { font-size: 27px; }
+  .filters input { flex-basis: 100%; }
+  .filters select { flex: 1 1 45%; min-width: 0; }
+  .btn { min-height: 42px; }
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Perkitty</h1>
+  <p class="lede">Student discounts, free software and free subscriptions, gathered from community-kept lists.</p>
+  <p class="status" id="status"></p>
+</header>
+
+<div class="bar"><div class="wrap">
+  <div class="tabs" id="tabs"></div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Search: Spotify, cloud, Figma, travel…" aria-label="Search">
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="kind" aria-label="Free or discount"><option value="">Free and discounts</option><option value="free">Free only</option><option value="discount">Discounts only</option></select>
+    <select id="who" aria-label="Who can get it"><option value="">Students and everyone</option><option value="student">Students only</option><option value="anyone">Free for everyone</option></select>
+  </div>
+</div></div>
+
+<main class="wrap" id="main"></main>
+
+<footer class="wrap">
+  <p>Offers come from these lists, which their communities keep up to date: <span id="sources"></span>. Terms change, so check the offer's own page before you sign up. Many offers need a student email, your student ID, or a check through UNiDAYS, Student Beans or SheerID, and some are only in certain countries.</p>
+</footer>
+
+<script id="data" type="application/json">"__DATA__"</script>
+<script>
+const $ = id => document.getElementById(id);
+const DAY = 864e5;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : '#';
+const raw = JSON.parse($('data').textContent);
+const db = typeof raw === 'object' ? raw : { offers: {}, lists: {} };
+
+// Saved, claimed and hidden offers live in this browser, stored whole so they outlast the lists.
+const readMarks = () => { try { return JSON.parse(localStorage.getItem('perkitty')) ?? {}; } catch { return {}; } };
+const marks = readMarks();
+const offers = Object.values(db.offers);
+for (const o of offers) o.mark = marks[o.id]?.mark ?? null;
+for (const [id, m] of Object.entries(marks)) if (!db.offers[id]) offers.push({ ...m, gone: m.gone ?? Date.now() });
+
+let tab = 'all';
+const isNew = o => !o.baseline && !o.gone && Date.now() - o.firstSeen < 7 * DAY;
+const TABS = {
+  all: ['All', o => o.mark !== 'hidden' && !o.gone],
+  new: ['New', o => o.mark !== 'hidden' && isNew(o)],
+  saved: ['Saved', o => o.mark === 'saved'],
+  claimed: ['Claimed', o => o.mark === 'claimed'],
+  hidden: ['Hidden', o => o.mark === 'hidden'],
+};
+
+function filtered() {
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const cat = $('cat').value, kind = $('kind').value, who = $('who').value;
+  return offers.filter(o => {
+    if (!TABS[tab][1](o)) return false;
+    if (cat && o.category !== cat) return false;
+    if (kind && o.kind !== kind) return false;
+    if (who === 'student' && !o.student) return false;
+    if (who === 'anyone' && o.student) return false;
+    const text = [o.name, o.description, o.category].join(' ').toLowerCase();
+    return words.every(w => text.includes(w));
+  }).sort(tab === 'new'
+    ? (a, b) => b.firstSeen - a.firstSeen || a.name.localeCompare(b.name)
+    : (a, b) => b.lists.length - a.lists.length || a.name.localeCompare(b.name));
+}
+
+function card(o) {
+  const chips = [
+    isNew(o) && '<span class="chip new">New</span>',
+    o.kind === 'free' && '<span class="chip free">Free</span>',
+    o.kind === 'discount' && '<span class="chip off">Discount</span>',
+    `<span class="chip">${o.student ? 'Students' : 'Everyone'}</span>`,
+  ].filter(Boolean).join('');
+  const lists = o.gone ? 'No longer on any list' : o.lists.length > 1 ? `On ${o.lists.length} lists` : `From ${esc(o.lists[0])}`;
+  const mark = (m, on, off) => `<button class="btn" data-mark="${m}" aria-pressed="${o.mark === m}">${o.mark === m ? on : off}</button>`;
+  const buttons = o.mark === 'hidden' ? mark('hidden', 'Unhide', '')
+    : o.mark ? mark('saved', 'Saved', 'Save') + mark('claimed', 'Claimed', 'Claimed')
+    : mark('saved', '', 'Save') + mark('hidden', '', 'Hide');
+  return `<article class="card" data-id="${esc(o.id)}">
+    <div class="chips">${chips}</div>
+    <h3><a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a></h3>
+    <p class="desc">${esc(o.description)}</p>
+    <div class="lists" title="${esc(o.lists.join(', '))}">${lists}</div>
+    <div class="do"><a class="btn main" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">Get it</a>${buttons}</div>
+  </article>`;
+}
+
+function emptyState() {
+  if (!offers.length) return '<b>No offers yet</b>The lists haven\'t been checked. Run start.bat, or wait for the next update.';
+  if ($('q').value || $('cat').value || $('kind').value || $('who').value) return '<b>Nothing matches these filters</b>Try fewer words or another category.<br><button class="btn" id="clear">Clear filters</button>';
+  return {
+    all: '<b>No offers to show</b>',
+    new: '<b>Nothing new this week</b>Offers that turn up on the lists after the first check appear here for 7 days.',
+    saved: '<b>Nothing saved yet</b>Save offers you want to claim later. They stay in this browser.',
+    claimed: '<b>Nothing claimed yet</b>Mark an offer Claimed once you have it, to keep track of what you use.',
+    hidden: '<b>Nothing hidden</b>Offers you hide can be brought back from here.',
+  }[tab];
+}
+
+function render() {
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, [name, test]]) =>
+    `<button data-tab="${k}" aria-pressed="${k === tab}">${name}<span>${offers.filter(test).length}</span></button>`).join('');
+  const list = filtered();
+  const groups = new Map();
+  if (tab === 'new') groups.set('Recently added', list);
+  else for (const o of list) (groups.get(o.category) ?? groups.set(o.category, []).get(o.category)).push(o);
+  const order = [...groups].sort((a, b) => b[1].length - a[1].length);
+  $('main').innerHTML = list.length
+    ? order.map(([name, items]) => `<h2>${esc(name)}<small>${items.length}</small></h2><div class="grid">${items.map(card).join('')}</div>`).join('')
+    : `<div class="empty">${emptyState()}</div>`;
+}
+
+// Header, sources and category choices
+(() => {
+  const lists = Object.entries(db.lists ?? {});
+  const failed = lists.filter(([, l]) => !l.ok).map(([n]) => n);
+  const hours = Math.round((Date.now() - db.updated) / 36e5);
+  const ago = !db.updated ? 'not yet' : hours < 1 ? 'less than an hour ago' : hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+  $('status').innerHTML = `${offers.filter(TABS.all[1]).length} offers · updated ${ago}` +
+    (failed.length ? ` · <span class="bad">couldn't read ${esc(failed.join(', '))} last time, so its offers are from before</span>` : '');
+  $('sources').innerHTML = lists.map(([n, l]) => `<a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join(', ');
+  const cats = [...new Set(offers.map(o => o.category))].sort();
+  $('cat').insertAdjacentHTML('beforeend', cats.map(c => `<option>${esc(c)}</option>`).join(''));
+})();
+
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } };
+for (const id of ['q', 'cat', 'kind', 'who']) $(id).oninput = render;
+$('main').onclick = e => {
+  if (e.target.id === 'clear') { for (const id of ['q', 'cat', 'kind', 'who']) $(id).value = ''; return render(); }
+  const b = e.target.closest('[data-mark]');
+  if (!b) return;
+  const o = offers.find(x => x.id === b.closest('.card').dataset.id);
+  o.mark = o.mark === b.dataset.mark ? null : b.dataset.mark;
+  const saved = readMarks();
+  if (o.mark) saved[o.id] = { ...o }; else delete saved[o.id];
+  localStorage.setItem('perkitty', JSON.stringify(saved));
+  render();
+};
+render();
+</script>
+</body>
+</html>
